@@ -1,19 +1,26 @@
 package com.minar.birday.fragments
 
+import android.app.Activity
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
 import androidx.core.content.edit
 import androidx.fragment.app.activityViewModels
 import androidx.navigation.NavController
 import androidx.navigation.fragment.findNavController
 import androidx.preference.MultiSelectListPreference
+import androidx.preference.PreferenceManager
 import androidx.preference.Preference
 import androidx.preference.PreferenceFragmentCompat
 import androidx.preference.SwitchPreferenceCompat
@@ -23,6 +30,10 @@ import com.minar.birday.preferences.PreferenceTilesDecoration
 import com.minar.birday.activities.MainActivity
 import com.minar.birday.persistence.LocalDateTypeConverter
 import com.minar.birday.utilities.addNavbarClearance
+import com.minar.birday.utilities.EVENT_ALARM_CHANNEL_ID
+import com.minar.birday.utilities.EVENT_ALARM_TONE_URI
+import com.minar.birday.utilities.ensureEventAlarmChannel
+import com.minar.birday.utilities.eventAlarmSoundUri
 import com.minar.birday.utilities.getThemeColor
 import com.minar.birday.utilities.isProgressiveBlurAvailable
 import com.minar.birday.viewmodels.MainViewModel
@@ -32,6 +43,26 @@ import com.minar.birday.widgets.MinimalWidgetProvider
 
 class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeListener {
     private val mainViewModel: MainViewModel by activityViewModels()
+
+    // Keeps the tone chosen in the phone's alarm tone picker
+    private val tonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri =
+                result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            PreferenceManager.getDefaultSharedPreferences(requireContext()).edit {
+                if (uri == null) remove(EVENT_ALARM_TONE_URI)
+                else putString(EVENT_ALARM_TONE_URI, uri.toString())
+            }
+            // Rebuild the alarm channel, so its sound is the newly chosen tone right away
+            val manager =
+                requireContext().getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.deleteNotificationChannel(EVENT_ALARM_CHANNEL_ID)
+            ensureEventAlarmChannel(requireContext())
+            updateToneSummary()
+        }
+    }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.preferences, rootKey)
@@ -70,6 +101,42 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
                     getString(R.string.additional_notification_description)
                 )
             }
+
+        // The alarm tone row opens the phone's alarm tone picker and keeps the choice
+        val tonePreference = findPreference<Preference>("event_alarm_tone")
+        tonePreference?.setOnPreferenceClickListener {
+            launchTonePicker()
+            true
+        }
+        updateToneSummary()
+    }
+
+    // Open the phone's own alarm tone picker, limited to alarm tones
+    private fun launchTonePicker() {
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+            putExtra(
+                RingtoneManager.EXTRA_RINGTONE_TITLE,
+                getString(R.string.event_alarm_tone_name)
+            )
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(
+                RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                eventAlarmSoundUri(requireContext())
+            )
+        }
+        tonePickerLauncher.launch(intent)
+    }
+
+    // Show the chosen tone's name under the row, or that the default is used
+    private fun updateToneSummary() {
+        val preference = findPreference<Preference>("event_alarm_tone") ?: return
+        val chosen = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            .getString(EVENT_ALARM_TONE_URI, null)
+        preference.summary = if (chosen == null) getString(R.string.event_alarm_tone_default)
+        else RingtoneManager.getRingtone(requireContext(), eventAlarmSoundUri(requireContext()))
+            ?.getTitle(requireContext()) ?: getString(R.string.event_alarm_tone_default)
     }
 
     override fun onResume() {
@@ -114,6 +181,9 @@ class SettingsFragment : PreferenceFragmentCompat(), OnSharedPreferenceChangeLis
             "shimmer" -> hotReloadActivity(sharedPreferences)
             "notification_hour" -> mainViewModel.scheduleNextCheck()
             "notification_minute" -> mainViewModel.scheduleNextCheck()
+            // The event day alarms have their own switch and time, and follow the favorites rule
+            "event_alarm_enabled", "event_alarm_hour", "event_alarm_minute",
+            "notification_only_favorites" -> mainViewModel.scheduleAlarms()
             "surname_first" -> updateWidgets(updateUpcoming = true, updateMinimal = true)
             "hide_images" -> updateWidgets(updateUpcoming = true)
             "multi_additional_notification" -> updateWidgets(updateMinimal = true)

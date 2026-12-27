@@ -26,6 +26,7 @@ private val BACKED_UP_KEYS = setOf(
     "theme_color", "unbirthdays", "user_birthday", "user_name", "vibration",
     "weekend_reminder", "additional_notification_separate", "additional_notification_hour",
     "additional_notification_minute",
+    "event_alarm_enabled", "event_alarm_hour", "event_alarm_minute", "event_alarm_tone_uri",
 )
 private val BACKED_UP_PREFIXES = listOf("widget_compact_", "widget_minimal_")
 

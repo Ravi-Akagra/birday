@@ -16,6 +16,10 @@ data class EventResult (
     val image: ByteArray? = null,
     val calendar: String? = null,
     val nextDateOverride: LocalDate? = null,
+    // Optional per-event overrides of the global event day alarm. Null means "use the setting"
+    val alarmHour: Int? = null,
+    val alarmMinute: Int? = null,
+    val alarmToneUri: String? = null,
 ): Serializable {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

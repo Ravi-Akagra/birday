@@ -28,6 +28,9 @@
         tools:ignore="ExactAlarmPolicy" />
     <!-- Fallback for API 31-32 (requires user to grant in Settings → Special app access) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- The alarm screen appears over the lock screen when the alarm rings: Android 14+ gates
+         it per app, below that it works as soon as the permission is declared -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- Needed to reschedule the midnight widget alarm, which doesn't survive a reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
@@ -100,6 +103,23 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="com.minar.birday.action.WIDGET_MIDNIGHT_UPDATE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Rings on the day of an event, at the alarm time chosen in the settings -->
+        <receiver
+            android:name=".receivers.EventAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Event alarms don't survive a reboot or an update, which clear them: set again here -->
+        <receiver
+            android:name=".receivers.AlarmBootReceiver"
+            android:enabled="true"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
@@ -190,6 +210,15 @@
             android:name=".activities.ImageCropActivity"
             android:exported="false"
             android:theme="@style/AppTheme" />
+
+        <!-- The screen the event day alarm shows when it rings, over the lock screen -->
+        <activity
+            android:name=".activities.AlarmRingingActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:showWhenLocked="true"
+            android:theme="@style/AppTheme"
+            android:turnScreenOn="true" />
 
     </application>
 

@@ -36,6 +36,10 @@ data class Event(
     val calendar: String? = null,
     // Computed from the calendar and stored, since SQL can't: see refreshCalendarDates()
     val nextDateOverride: LocalDate? = null,
+    // Optional per-event overrides of the global event day alarm. Null means "use the setting"
+    val alarmHour: Int? = null,
+    val alarmMinute: Int? = null,
+    val alarmToneUri: String? = null,
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true

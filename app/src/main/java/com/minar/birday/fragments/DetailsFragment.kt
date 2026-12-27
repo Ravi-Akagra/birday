@@ -10,6 +10,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.media.RingtoneManager
 import android.os.Bundle
 import android.os.SystemClock
 import android.text.format.DateFormat
@@ -56,6 +57,9 @@ import com.minar.birday.utilities.formatTextPreview
 import com.minar.birday.utilities.getNextYears
 import com.minar.birday.utilities.getDaysLived
 import com.minar.birday.utilities.EventCalendar
+import com.minar.birday.utilities.EVENT_ALARM_ENABLED
+import com.minar.birday.utilities.effectiveAlarmTime
+import com.minar.birday.utilities.effectiveToneUri
 import com.minar.birday.utilities.alternativeCalendar
 import com.minar.birday.utilities.formatInCalendar
 import com.minar.birday.utilities.getNextUnbirthday
@@ -69,6 +73,7 @@ import com.minar.birday.utilities.streamBirdayConfetti
 import com.minar.birday.utilities.unbirthdaysEnabled
 import com.minar.birday.viewmodels.MainViewModel
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
@@ -349,7 +354,12 @@ class DetailsFragment : Fragment() {
                         favorite = event.favorite,
                         notes = note,
                         image = event.image,
-                        calendar = event.calendar
+                        calendar = event.calendar,
+                        // This update writes every column: leaving the alarm overrides out would
+                        // fall back to their null default and wipe what the event had chosen
+                        alarmHour = event.alarmHour,
+                        alarmMinute = event.alarmMinute,
+                        alarmToneUri = event.alarmToneUri,
                     )
                     mainViewModel.update(tuple)
                     // Update locally (no livedata here)
@@ -574,6 +584,28 @@ class DetailsFragment : Fragment() {
             binding.detailsCalendar.text = getString(eventCalendar.title)
         }
 
+        // The alarm this event rings with: its own time and tone when the event carries them, the
+        // global ones otherwise, so the page says it without opening the editor. The pill stays
+        // away when the alarm is off, since then nothing rings at all
+        if (!sharedPrefs.getBoolean(EVENT_ALARM_ENABLED, true)) {
+            binding.detailsAlarm.visibility = View.GONE
+            binding.detailsAlarmValue.visibility = View.GONE
+        } else {
+            val (alarmHour, alarmMinute) = effectiveAlarmTime(requireContext(), event)
+            val toneName = RingtoneManager
+                .getRingtone(requireContext(), effectiveToneUri(requireContext(), event))
+                ?.getTitle(requireContext())
+                ?: getString(R.string.event_alarm_tone_default)
+            val timeText = LocalTime.of(alarmHour, alarmMinute)
+                .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+            binding.detailsAlarmValue.text = "$timeText · $toneName"
+            binding.detailsAlarm.text =
+                if ((event.alarmHour != null && event.alarmMinute != null) ||
+                    !event.alarmToneUri.isNullOrBlank()
+                ) getString(R.string.event_alarm_custom_title)
+                else getString(R.string.alarm)
+        }
+
         // A pill is there only if its value is. The labels are shared with rows that end with a
         // colon, which a pill has no use for
         val pills = listOf(
@@ -583,6 +615,7 @@ class DetailsFragment : Fragment() {
             binding.detailsDaysLivedPill to binding.detailsDaysLivedValue,
             binding.detailsUnbirthdayPill to binding.detailsUnbirthdayValue,
             binding.detailsCalendarPill to binding.detailsCalendarValue,
+            binding.detailsAlarmPill to binding.detailsAlarmValue,
         )
         pills.forEach { (pill, value) -> pill.isVisible = value.isVisible }
         binding.detailsInfoPills.isVisible = pills.any { (pill, _) -> pill.isVisible }

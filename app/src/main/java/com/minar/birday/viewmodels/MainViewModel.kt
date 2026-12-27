@@ -11,6 +11,7 @@ import com.minar.birday.persistence.EventDao
 import com.minar.birday.persistence.EventDatabase
 import com.minar.birday.utilities.StatsGenerator
 import com.minar.birday.utilities.scheduleChecks
+import com.minar.birday.utilities.scheduleEventAlarms
 import com.minar.birday.utilities.refreshCalendarDates
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,6 +61,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         eventsCount = eventDao.getEventsCount()
         scheduleNextCheck()
+        // The alarm clocks of the events, set again on every launch
+        scheduleAlarms()
     }
 
     // Launching new coroutines to insert the data in a non-blocking way
@@ -90,6 +93,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (replaceOnConflict)
             eventDao.insertEventReplace(event) else eventDao.insertEventIgnore(event)
         refreshCalendarDates(getApplication())
+        // The new event gets its alarm clock too
+        scheduleEventAlarms(getApplication())
     }
 
     fun insertAll(events: List<Event>) = viewModelScope.launch(Dispatchers.IO) {
@@ -97,14 +102,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (replaceOnConflict)
             eventDao.insertAllEventReplace(events) else eventDao.insertAllEventIgnore(events)
         refreshCalendarDates(getApplication())
+        // The imported events get their alarm clocks too
+        scheduleEventAlarms(getApplication())
     }
 
     fun delete(event: Event) = viewModelScope.launch(Dispatchers.IO) {
         eventDao.deleteEvent(event)
+        // The alarm groups are rebuilt, so a deleted event leaves its group and the rest reschedule
+        scheduleEventAlarms(getApplication())
     }
 
     fun deleteAll(events: List<Event>) = viewModelScope.launch(Dispatchers.IO) {
         eventDao.deleteAllEvent(events)
+        // The alarm groups are rebuilt once the events are gone
+        scheduleEventAlarms(getApplication())
     }
 
     fun update(event: Event) = viewModelScope.launch(Dispatchers.IO) {
@@ -112,15 +123,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (replaceOnConflict)
             eventDao.updateEventReplace(event) else eventDao.updateEventIgnore(event)
         refreshCalendarDates(getApplication())
+        // The changed event is rescheduled with its new date
+        scheduleEventAlarms(getApplication())
     }
 
     // The dates of the alternative calendars move day by day, and with the setting
     fun refreshCalendars() = viewModelScope.launch(Dispatchers.IO) {
         refreshCalendarDates(getApplication())
+        // The alternative calendar may have moved the dates, so the alarms follow them
+        scheduleEventAlarms(getApplication())
     }
 
     // Schedule the next work for the specified hour, nothing will happen if there's no event
     fun scheduleNextCheck() = scheduleChecks(getApplication())
+
+    // (Re)set the alarm clocks of the events, off the main thread
+    fun scheduleAlarms() = viewModelScope.launch(Dispatchers.IO) {
+        scheduleEventAlarms(getApplication())
+    }
 
     fun refreshEvents() {
         refreshTrigger.value = Unit

@@ -271,6 +271,23 @@
     <string name="notification_description_part_1">Today\'s events are</string>
     <string name="notification_description_part_2">Have a great day!</string>
     <string name="additional_notification_text">Upcoming events!</string>
+    <!-- Event day alarm -->
+    <string name="event_alarm_name">Event day alarm</string>
+    <string name="event_alarm_description_on">A real alarm rings on the day of your events</string>
+    <string name="event_alarm_description_off">No alarm on the day of your events</string>
+    <string name="event_alarm_time_name">Alarm time</string>
+    <string name="event_alarm_tone_name">Alarm tone</string>
+    <string name="event_alarm_tone_default">Phone\'s default alarm tone</string>
+    <string name="event_alarm_channel">Event day alarm</string>
+    <string name="event_alarm_channel_description">The alarm that rings on the day of your events</string>
+    <string name="alarm_snooze">Snooze</string>
+    <string name="alarm_stop">Stop</string>
+    <!-- Per-event alarm overrides in the event editor -->
+    <string name="event_alarm_custom_title">Custom alarm</string>
+    <string name="event_alarm_custom_summary">Ring with its own time and tone, only for this event</string>
+    <string name="event_alarm_uses_global">Same as the global alarm</string>
+    <!-- The event page pill naming the alarm the event rings with -->
+    <string name="alarm">Alarm</string>
     <!-- Introduction slides -->
     <string name="slide_one_title">Welcome to Birday!</string>
     <string name="slide_one_description">Birday is a simple and lightweight app to manage important events!

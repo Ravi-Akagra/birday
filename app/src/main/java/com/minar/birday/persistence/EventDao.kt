@@ -57,6 +57,10 @@ interface EventDao {
     @Query("SELECT *, $NEXT_DATE AS nextDate FROM Event ORDER BY nextDate, originalDate")
     fun getOrderedEventsStatic(): List<EventResult>
 
+    // A single event, for the alarm receiver: null when it was deleted in the meantime
+    @Query("SELECT *, $NEXT_DATE AS nextDate FROM Event WHERE id = :id")
+    fun getEventById(id: Int): EventResult?
+
     @Query("SELECT *, $NEXT_DATE AS nextDate FROM Event WHERE name || ' ' || surname LIKE '%' || :searchString || '%' ORDER BY nextDate, originalDate")
     fun getOrderedEventsByName(searchString: String): LiveData<List<EventResult>>
 

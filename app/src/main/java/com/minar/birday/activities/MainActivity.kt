@@ -4,20 +4,14 @@ import android.Manifest
 import android.animation.ValueAnimator
 import android.app.ActivityManager
 import android.app.AlertDialog
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
-import android.content.ContentResolver
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.database.Cursor
-import android.graphics.Color
-import android.media.AudioAttributes
-import android.media.AudioAttributes.Builder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -59,6 +53,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import androidx.preference.PreferenceManager
+import androidx.vectordrawable.graphics.drawable.AnimatedVectorDrawableCompat
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
@@ -87,6 +82,7 @@ import com.minar.birday.utilities.addInsetsByMargin
 import com.minar.birday.utilities.applyBottomProgressiveBlur
 import com.minar.birday.utilities.applyLoopingAnimatedVectorDrawable
 import com.minar.birday.utilities.applyUserTheme
+import com.minar.birday.utilities.ensureEventsChannel
 import com.minar.birday.utilities.eventToResult
 import com.minar.birday.utilities.formatTextPreview
 import com.minar.birday.utilities.ICS_MIME_TYPE
@@ -185,7 +181,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             askContactsPermission()
         }
-        createNotificationChannel()
+        ensureEventsChannel(applicationContext)
 
         // Show the introduction for the first launch
         if (sharedPrefs.getBoolean("first", true)) {
@@ -519,30 +515,6 @@ class MainActivity : AppCompatActivity() {
         val intentMinimal = Intent(AppWidgetManager.ACTION_APPWIDGET_UPDATE)
         intentMinimal.component = ComponentName(this, MinimalWidgetProvider::class.java)
         sendBroadcast(intentMinimal)
-    }
-
-    // Create the NotificationChannel. This code does nothing when it already exists
-    private fun createNotificationChannel() {
-        val soundUri =
-            (ContentResolver.SCHEME_ANDROID_RESOURCE + "://" + applicationContext.packageName + "/" + R.raw.birday_notification).toUri()
-        val attributes: AudioAttributes = Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-            .build()
-        val name = getString(R.string.events_notification_channel)
-        val descriptionText = getString(R.string.events_channel_description)
-        val importance = NotificationManager.IMPORTANCE_HIGH
-        val channel = NotificationChannel("events_channel", name, importance).apply {
-            description = descriptionText
-        }
-        // Additional tuning over sound, vibration and notification light
-        channel.setSound(soundUri, attributes)
-        channel.enableLights(true)
-        channel.lightColor = Color.GREEN
-        channel.enableVibration(true)
-        // Register the channel with the system
-        val notificationManager: NotificationManager =
-            getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        notificationManager.createNotificationChannel(channel)
     }
 
     // Choose a backup registering a callback and following the latest guidelines
@@ -1017,7 +989,14 @@ class MainActivity : AppCompatActivity() {
         when (mode) {
             NavActionMode.NEW_EVENT -> {
                 icon.contentDescription = getString(R.string.new_event)
-                animateAvd(icon, R.drawable.animated_add_event, 5000L)
+                // Always a plain plus: the animated one spent most of its loop as a swinging
+                // pen, which read as an edit button at a glance. The looping drawable being
+                // replaced is stopped and unhooked, or it would keep restarting unseen
+                (icon.drawable as? AnimatedVectorDrawableCompat)?.run {
+                    clearAnimationCallbacks()
+                    stop()
+                }
+                icon.setImageResource(R.drawable.ic_add_event_24dp)
             }
 
             NavActionMode.DELETE_SEARCH -> {

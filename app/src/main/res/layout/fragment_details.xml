@@ -405,6 +405,38 @@
 
             </LinearLayout>
 
+            <LinearLayout
+                android:id="@+id/detailsAlarmPill"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/info_pill_background"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingHorizontal="@dimen/info_pill_padding_horizontal"
+                android:paddingVertical="@dimen/info_pill_padding_vertical">
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/detailsAlarmValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text="@string/app_name"
+                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
+                    android:textColor="?attr/colorOnSecondaryContainer"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.textview.MaterialTextView
+                    android:id="@+id/detailsAlarm"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:alpha="0.75"
+                    android:gravity="center"
+                    android:text="@string/alarm"
+                    android:textAppearance="@style/TextAppearance.Material3.LabelMedium"
+                    android:textColor="?attr/colorOnSecondaryContainer" />
+
+            </LinearLayout>
+
         </com.minar.birday.views.CenteredFlowLayout>
 
         <Button

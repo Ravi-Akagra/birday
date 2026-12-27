@@ -1,7 +1,11 @@
 package com.minar.birday.fragments.dialogs
 
+import android.app.Activity
+import android.app.TimePickerDialog
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -10,6 +14,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
+import android.text.format.DateFormat
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -41,6 +46,7 @@ import com.minar.birday.utilities.*
 import com.minar.birday.viewmodels.InsertEventViewModel
 import java.io.IOException
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.*
@@ -58,7 +64,14 @@ class InsertEventBottomSheet(
     private val binding get() = _binding!!
     private lateinit var pickImageLauncher: ActivityResultLauncher<PickVisualMediaRequest>
     private lateinit var cropImageLauncher: ActivityResultLauncher<Uri>
+    private lateinit var tonePickerLauncher: ActivityResultLauncher<Intent>
     private var imageChosen = false
+    // Per-event alarm overrides: a null time or tone means the event keeps the global settings
+    private var hourVar = 0
+    private var minuteVar = 0
+    private var toneVar: String? = null
+    private var customTime = false
+    private var customTone = false
     private val viewModel: InsertEventViewModel by viewModels()
 
     override fun onCreateView(
@@ -80,6 +93,17 @@ class InsertEventBottomSheet(
             if (croppedUri != null) {
                 imageChosen = true
                 setImage(croppedUri)
+            }
+        }
+        // The tone row opens the phone's alarm tone picker, like the one in the settings
+        tonePickerLauncher = registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result ->
+            if (result.resultCode == Activity.RESULT_OK) {
+                val uri = result.data?.getParcelableExtra<Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+                toneVar = uri?.toString()
+                customTone = true
+                updateToneValue()
             }
         }
         return binding.root
@@ -172,6 +196,55 @@ class InsertEventBottomSheet(
             imageChosen = setEventImageOrPlaceholder(eventToResult(template), eventImage)
             positiveButton.isEnabled = true
         }
+
+        // Per-event alarm: the switch reveals the time and tone rows. Null overrides mean the
+        // event keeps the global settings, so the rows start from what the event has, or from
+        // the global ones as a preview
+        val (globalAlarmHour, globalAlarmMinute) = alarmTime(act)
+        hourVar = event?.alarmHour ?: globalAlarmHour
+        minuteVar = event?.alarmMinute ?: globalAlarmMinute
+        toneVar = event?.alarmToneUri
+        customTime = event?.alarmHour != null && event?.alarmMinute != null
+        customTone = event?.alarmToneUri != null
+        val customAlarmChecked = customTime || customTone
+        binding.customAlarmSwitch.isChecked = customAlarmChecked
+        binding.alarmTimeLayout.visibility = if (customAlarmChecked) View.VISIBLE else View.GONE
+        binding.alarmToneLayout.visibility = if (customAlarmChecked) View.VISIBLE else View.GONE
+        updateTimeValue()
+        updateToneValue()
+        binding.customAlarmSwitch.setOnCheckedChangeListener { _, checked ->
+            binding.alarmTimeLayout.visibility = if (checked) View.VISIBLE else View.GONE
+            binding.alarmToneLayout.visibility = if (checked) View.VISIBLE else View.GONE
+        }
+        binding.alarmTimeLayout.setOnClickListener {
+            TimePickerDialog(
+                act,
+                { _, hour, minute ->
+                    hourVar = hour
+                    minuteVar = minute
+                    customTime = true
+                    updateTimeValue()
+                },
+                hourVar, minuteVar,
+                DateFormat.is24HourFormat(act)
+            ).show()
+        }
+        binding.alarmToneLayout.setOnClickListener {
+            val picker = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(
+                    RingtoneManager.EXTRA_RINGTONE_TITLE,
+                    getString(R.string.event_alarm_tone_name)
+                )
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                toneVar?.let {
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(it))
+                }
+            }
+            tonePickerLauncher.launch(picker)
+        }
+
         positiveButton.setOnClickListener {
             var image: ByteArray? = null
             if (imageChosen)
@@ -181,7 +254,9 @@ class InsertEventBottomSheet(
                 if (!calendarAvailable) event?.calendar ?: template?.calendar
                 else if (alternativeChosen && countYearValue) eventCalendar.key
                 else null
-            // Use the data to create an event object and insert it in the db
+            // Use the data to create an event object and insert it in the db. The per-event
+            // alarm overrides are kept only with the switch on, null meaning the global ones
+            val customAlarmOn = binding.customAlarmSwitch.isChecked
             val tuple = if (event != null) Event(
                 id = event.id,
                 type = typeValue,
@@ -192,7 +267,10 @@ class InsertEventBottomSheet(
                 favorite = event.favorite,
                 notes = event.notes,
                 image = image,
-                calendar = calendarValue
+                calendar = calendarValue,
+                alarmHour = if (customAlarmOn && customTime) hourVar else null,
+                alarmMinute = if (customAlarmOn && customTime) minuteVar else null,
+                alarmToneUri = if (customAlarmOn && customTone) toneVar else null,
             ) else
                 Event(
                     id = 0,
@@ -204,6 +282,9 @@ class InsertEventBottomSheet(
                     image = image,
                     notes = template?.notes,
                     calendar = calendarValue,
+                    alarmHour = if (customAlarmOn && customTime) hourVar else null,
+                    alarmMinute = if (customAlarmOn && customTime) minuteVar else null,
+                    alarmToneUri = if (customAlarmOn && customTone) toneVar else null,
                 )
             // Insert using another thread
             val thread = Thread {
@@ -466,6 +547,20 @@ class InsertEventBottomSheet(
         }
         if (bitmap == null) return
         binding.imageEvent.setImageBitmap(bitmap)
+    }
+
+    // Show the hour and minute the event rings with under the time row
+    private fun updateTimeValue() {
+        _binding?.alarmTimeValue?.text = LocalTime.of(hourVar, minuteVar)
+            .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
+    }
+
+    // Show the chosen tone's name under the tone row, or that the global one is used
+    private fun updateToneValue() {
+        val value = _binding?.alarmToneValue ?: return
+        value.text = if (toneVar == null) getString(R.string.event_alarm_uses_global)
+        else RingtoneManager.getRingtone(act, Uri.parse(toneVar))?.getTitle(act)
+            ?: getString(R.string.event_alarm_tone_default)
     }
 
     private inline fun afterTextChangedWatcher(crossinline afterTextChanged: (editable: Editable) -> Unit) =

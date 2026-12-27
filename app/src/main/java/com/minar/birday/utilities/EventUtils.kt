@@ -39,7 +39,10 @@ fun resultToEvent(eventResult: EventResult) = Event(
     yearMatter = eventResult.yearMatter,
     notes = eventResult.notes,
     image = eventResult.image,
-    calendar = eventResult.calendar
+    calendar = eventResult.calendar,
+    alarmHour = eventResult.alarmHour,
+    alarmMinute = eventResult.alarmMinute,
+    alarmToneUri = eventResult.alarmToneUri
 )
 
 // Transform an event in a result event
@@ -54,7 +57,10 @@ fun eventToResult(event: Event) = EventResult(
     yearMatter = event.yearMatter,
     notes = event.notes,
     image = event.image,
-    calendar = event.calendar
+    calendar = event.calendar,
+    alarmHour = event.alarmHour,
+    alarmMinute = event.alarmMinute,
+    alarmToneUri = event.alarmToneUri
 )
 
 // Simply returns the next date for a given date

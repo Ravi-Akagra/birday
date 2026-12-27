@@ -8,6 +8,7 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.minar.birday.persistence.ContactsRepository
 import com.minar.birday.persistence.EventDatabase
+import com.minar.birday.utilities.scheduleEventAlarms
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.concurrent.TimeUnit
@@ -56,6 +57,8 @@ class ImportContactsWorker(appContext: Context, params: WorkerParameters) :
                     if (replaceOnConflict) dao.insertAllEventReplace(events) else dao.insertAllEventIgnore(
                         events
                     )
+                    // The imported events get their alarm clocks too
+                    scheduleEventAlarms(applicationContext)
                 }
                 prefs.edit { putLong("last_launch", now) }
             }

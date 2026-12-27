@@ -18,6 +18,28 @@
             android:layout="@layout/time_picker_row"
             android:selectable="true" />
 
+        <!-- A real alarm clock ringing on the day of the event, at its own time -->
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="event_alarm_enabled"
+            android:summaryOff="@string/event_alarm_description_off"
+            android:summaryOn="@string/event_alarm_description_on"
+            android:title="@string/event_alarm_name"
+            android:widgetLayout="@layout/preference_switch_widget"
+            app:iconSpaceReserved="false" />
+
+        <com.minar.birday.preferences.standard.TimePickerPreference
+            android:key="event_alarm"
+            android:layout="@layout/time_picker_row"
+            android:selectable="true"
+            android:title="@string/event_alarm_time_name" />
+
+        <!-- The tone the alarm rings with, chosen with the phone's own alarm tone picker -->
+        <Preference
+            android:key="event_alarm_tone"
+            android:title="@string/event_alarm_tone_name"
+            app:iconSpaceReserved="false" />
+
         <MultiSelectListPreference
             android:defaultValue="@array/additionalNotificationDefaultValues"
             android:entries="@array/additionalNotification"
